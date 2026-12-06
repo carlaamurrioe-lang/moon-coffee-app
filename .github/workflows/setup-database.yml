@@ -1,0 +1,49 @@
+
+name: Setup Moon Coffee Database
+
+on:
+  workflow_dispatch:
+
+jobs:
+  setup-database:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install PostgreSQL client
+        run: npm install pg
+        working-directory: backend
+
+      - name: Create database tables
+        run: |
+          node - <<'NODE'
+          const { Client } = require('pg');
+          const fs = require('fs');
+
+          async function main() {
+            const client = new Client({
+              connectionString: process.env.DATABASE_URL,
+              ssl: { rejectUnauthorized: false }
+            });
+
+            await client.connect();
+            const sql = fs.readFileSync('schema.sql', 'utf8');
+            await client.query(sql);
+            console.log('Moon Coffee database created successfully.');
+            await client.end();
+          }
+
+          main().catch(error => {
+            console.error(error);
+            process.exit(1);
+          });
+          NODE
+        working-directory: backend
+        env:
+          DATABASE_URL: ${{ secrets.RENDER_DATABASE_URL }}
