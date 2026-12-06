@@ -70,3 +70,4 @@ SELECT id, 0 FROM productos ON CONFLICT (producto_id) DO NOTHING;
 CREATE INDEX IF NOT EXISTS idx_pedidos_fecha ON pedidos(fecha DESC);
 CREATE INDEX IF NOT EXISTS idx_pedidos_cliente ON pedidos(cliente_id);
 CREATE INDEX IF NOT EXISTS idx_pagos_pedido ON pagos(pedido_id);
+ALTER TABLE clientes ALTER COLUMN nombre TYPE VARCHAR(120);
