@@ -1,0 +1,55 @@
+
+name: Fix Moon Coffee Client Name
+
+on:
+  workflow_dispatch:
+
+jobs:
+  fix-client-name:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install backend dependencies
+        working-directory: backend
+        run: npm install
+
+      - name: Expand client name column
+        working-directory: backend
+        env:
+          DATABASE_URL: ${{ secrets.RENDER_DATABASE_URL }}
+        run: |
+          node <<'NODE'
+          const { Client } = require('pg');
+
+          async function main() {
+            const client = new Client({
+              connectionString: process.env.DATABASE_URL,
+              ssl: { rejectUnauthorized: false }
+            });
+
+            try {
+              await client.connect();
+
+              await client.query(
+                'ALTER TABLE clientes ALTER COLUMN nombre TYPE VARCHAR(120)'
+              );
+
+              console.log('Client name column expanded successfully.');
+            } finally {
+              await client.end();
+            }
+          }
+
+          main().catch(error => {
+            console.error('Database update failed:', error.message);
+            process.exit(1);
+          });
+          NODE
