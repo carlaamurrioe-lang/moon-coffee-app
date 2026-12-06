@@ -1,5 +1,5 @@
 
-name: Fix Moon Coffee Client Name
+name: Fix Moon Coffee Database
 
 on:
   workflow_dispatch:
@@ -17,40 +17,16 @@ jobs:
         with:
           node-version: '20'
 
-      - name: Install backend dependencies
+      - name: Install dependencies
         working-directory: backend
         run: npm install
 
-      - name: Expand client name column
+      - name: Update database columns
         working-directory: backend
         env:
           DATABASE_URL: ${{ secrets.RENDER_DATABASE_URL }}
         run: |
-          node <<'NODE'
-          const { Client } = require('pg');
-
-          async function main() {
-            const client = new Client({
-              connectionString: process.env.DATABASE_URL,
-              ssl: { rejectUnauthorized: false }
-            });
-
-            try {
-              await client.connect();
-
-             await client.query(
-  'ALTER TABLE clientes ALTER COLUMN nombre TYPE VARCHAR(120)'
-);
-
-await client.query(
-  'ALTER TABLE pedidos ALTER COLUMN estado TYPE VARCHAR(50)'
-);
-
-console.log('Client name and order status columns expanded successfully.');
-            } finally {
-              await client.end();
-            }
-          }
+          node -e 'const { Client } = require("pg"); (async () => { const client = new Client({ connectionString: process.env.DATABASE_URL, ssl: { rejectUnauthorized: false } }); try { await client.connect(); await client.query("ALTER TABLE clientes ALTER COLUMN nombre TYPE VARCHAR(120)"); await client.query("ALTER TABLE pedidos ALTER COLUMN estado TYPE VARCHAR(50)"); console.log("Database columns updated successfully."); } finally { await client.end(); } })().catch(error => { console.error(error); process.exit(1); });'
 
           main().catch(error => {
             console.error('Database update failed:', error.message);
