@@ -518,8 +518,15 @@ body.intro-open{overflow:hidden}
 <aside class="cart-drawer" id="cartDrawer" role="dialog" aria-modal="true" aria-labelledby="cartTitle" aria-hidden="true">
   <div class="cart-head"><h2 id="cartTitle">Tu carrito</h2><button class="cart-close" type="button" onclick="closeCart()" aria-label="Cerrar carrito">×</button></div>
   <div class="cart-lines" id="cartItems"><p class="cart-empty">Todavía no agregaste ningún café.</p></div>
-  <div class="cart-summary"><div class="cart-total-row"><span>Total del pedido</span><strong id="cartTotal">Bs 0</strong></div><button class="btn primary cart-checkout" type="button" onclick="checkoutWhatsApp()">Pedir por WhatsApp</button></div>
+  <div class="cart-summary">
+    <div class="cart-total-row"><span>Total del pedido</span><strong id="cartTotal">Bs 0</strong></div>
+    <div class="field" style="margin-bottom:12px"><label for="orderCustomerName">Tu nombre</label><input id="orderCustomerName" type="text" maxlength="120" autocomplete="name" placeholder="¿Cómo te llamas?" required></div>
+    <div class="field" style="margin-bottom:14px"><label for="orderCustomerPhone">Tu celular / WhatsApp</label><input id="orderCustomerPhone" type="tel" maxlength="30" autocomplete="tel" placeholder="Ej. 70123456" required></div>
+    <p id="checkoutMessage" role="status" aria-live="polite" style="font-size:.75rem;color:var(--taupe);margin-bottom:10px"></p>
+    <button class="btn primary cart-checkout" id="checkoutButton" type="button" onclick="checkoutWhatsApp()">Pedir por WhatsApp</button>
+  </div>
 </aside>
+<script src="config.js"></script>
 <script>
 const WHATSAPP_NUMBER = '59178068625';
 const CART_STORAGE_KEY = 'moonCoffeeCart_v1';
@@ -555,7 +562,28 @@ const mobileCount=document.getElementById('mobileCartCount');if(mobileCount)mobi
 function openCart(){document.getElementById('cartDrawer').classList.add('open');document.getElementById('cartOverlay').classList.add('open');document.getElementById('cartDrawer').setAttribute('aria-hidden','false');document.body.style.overflow='hidden'}
 function closeCart(){document.getElementById('cartDrawer').classList.remove('open');document.getElementById('cartOverlay').classList.remove('open');document.getElementById('cartDrawer').setAttribute('aria-hidden','true');document.body.style.overflow=''}
 function whatsappUrl(text){return 'https://wa.me/'+WHATSAPP_NUMBER+'?text='+encodeURIComponent(text)}
-function checkoutWhatsApp(){if(!cart.length){alert('Añade al menos un café al carrito antes de continuar.');return}const lines=cart.map(item=>{const p=PRODUCT_DATA[item.productId];const size=p.sizes[String(item.size)];return `• ${p.name} — ${size.label} × ${item.qty} = ${money(size.price*item.qty)} (unitario: ${money(size.price)})`});const text='Hola, Moon Coffee. Quisiera realizar el siguiente pedido:\n\n'+lines.join('\n')+'\n\nTOTAL: '+money(cartTotal())+'\n\nQuedo atento/a para coordinar el pedido. ¡Gracias!';window.open(whatsappUrl(text),'_blank','noopener');}
+async function checkoutWhatsApp(){
+  if(!cart.length){alert('Añade al menos un café al carrito antes de continuar.');return}
+  const name=document.getElementById('orderCustomerName').value.trim();
+  const phone=document.getElementById('orderCustomerPhone').value.trim();
+  const message=document.getElementById('checkoutMessage');
+  const button=document.getElementById('checkoutButton');
+  if(name.length<2){message.textContent='Por favor, escribe tu nombre.';document.getElementById('orderCustomerName').focus();return}
+  if(!/^\+?[0-9\s().-]{7,20}$/.test(phone)){message.textContent='Escribe un número de celular válido.';document.getElementById('orderCustomerPhone').focus();return}
+  const api=String(window.MOON_API_BASE_URL||'').replace(/\/$/,'');
+  if(!api || api.includes('REEMPLAZAR-CON-URL')){message.textContent='El registro de pedidos todavía no está configurado. Contacta directamente por WhatsApp.';return}
+  // Abrir una pestaña en el gesto del usuario evita que el navegador bloquee WhatsApp después del guardado.
+  const whatsappWindow=window.open('about:blank','_blank');
+  button.disabled=true;button.textContent='Registrando pedido…';message.textContent='Guardando tu pedido de forma segura…';
+  try{
+    const response=await fetch(api+'/api/orders',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,phone,items:cart.map(item=>({productId:item.productId,size:String(item.size),qty:item.qty}))})});
+    const data=await response.json().catch(()=>({}));
+    if(!response.ok)throw new Error(data.error||'No se pudo registrar el pedido.');
+    clearCart();message.textContent='Pedido registrado. Abriendo WhatsApp…';
+    if(whatsappWindow){whatsappWindow.location=data.whatsappUrl;}else{window.location.href=data.whatsappUrl;}
+  }catch(error){if(whatsappWindow)whatsappWindow.close();message.textContent=error.message||'Ocurrió un error al registrar el pedido.';}
+  finally{button.disabled=false;button.textContent='Pedir por WhatsApp';}
+}
 function sendQuote(e){e.preventDefault();const form=e.currentTarget;if(!form.reportValidity())return;const name=document.getElementById('qname').value.trim();const phone=document.getElementById('qphone').value.trim();const service=document.getElementById('qservice').value;const dateInput=document.getElementById('qdate').value;const date=dateInput?new Date(dateInput+'T12:00:00').toLocaleDateString('es-BO',{day:'2-digit',month:'long',year:'numeric'}):'Por definir';const details=document.getElementById('qmessage').value.trim()||'Sin detalles adicionales';const text=['Hola, Moon Coffee. Quisiera solicitar una cotización.','',`Nombre: ${name}`,`Mi WhatsApp: ${phone}`,`Servicio solicitado: ${service}`,`Fecha aproximada: ${date}`,'',`Detalles del evento o solicitud: ${details}`,'','Quedo atento/a a su respuesta. Muchas gracias.'].join('\n');window.open(whatsappUrl(text),'_blank','noopener')}
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeCart();closeMenu()}});
 renderCart();Object.keys(PRODUCT_DATA).forEach(updateProductPrice);
