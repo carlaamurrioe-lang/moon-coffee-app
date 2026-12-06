@@ -38,11 +38,15 @@ jobs:
             try {
               await client.connect();
 
-              await client.query(
-                'ALTER TABLE clientes ALTER COLUMN nombre TYPE VARCHAR(120)'
-              );
+             await client.query(
+  'ALTER TABLE clientes ALTER COLUMN nombre TYPE VARCHAR(120)'
+);
 
-              console.log('Client name column expanded successfully.');
+await client.query(
+  'ALTER TABLE pedidos ALTER COLUMN estado TYPE VARCHAR(50)'
+);
+
+console.log('Client name and order status columns expanded successfully.');
             } finally {
               await client.end();
             }
